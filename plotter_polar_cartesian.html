@@ -1,0 +1,436 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Function Plotter - Cartesian & Polar Coordinates</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 20px;
+            background-color: #f5f5f5;
+            line-height: 1.6;
+        }
+        h1 {
+            color: #333;
+            text-align: center;
+            margin-bottom: 10px;
+        }
+        .intro {
+            max-width: 800px;
+            margin: 0 auto 30px;
+            padding: 20px;
+            background-color: white;
+            border-radius: 8px;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+        }
+        .intro h2 {
+            color: #4CAF50;
+            margin-top: 0;
+        }
+        .intro .equation {
+            font-family: monospace;
+            background-color: #f8f8f8;
+            padding: 5px 10px;
+            border-radius: 4px;
+            display: inline-block;
+            margin: 5px 0;
+        }
+        .container {
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: center;
+            gap: 30px;
+            margin-top: 20px;
+        }
+        .chart-container {
+            width: 550px;
+            height: 550px;
+            background-color: white;
+            border-radius: 8px;
+            box-shadow: 0 4px 8px rgba(0,0,0,0.1);
+            padding: 15px;
+        }
+        .controls {
+            width: 100%;
+            max-width: 1140px;
+            margin: 20px auto;
+            padding: 15px;
+            background-color: white;
+            border-radius: 8px;
+            box-shadow: 0 4px 8px rgba(0,0,0,0.1);
+        }
+        .input-group {
+            margin-bottom: 15px;
+        }
+        label {
+            display: block;
+            margin-bottom: 5px;
+            font-weight: bold;
+        }
+        input[type="text"], input[type="range"] {
+            width: 100%;
+            padding: 8px;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+            font-size: 16px;
+        }
+        button {
+            background-color: #4CAF50;
+            color: white;
+            border: none;
+            padding: 10px 15px;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 16px;
+        }
+        button:hover {
+            background-color: #45a049;
+        }
+        .chart-title {
+            text-align: center;
+            margin-bottom: 10px;
+            font-weight: bold;
+        }
+    </style>
+</head>
+<body>
+    <h1>Function Plotter - Cartesian & Polar Coordinates</h1>
+    
+    <div class="intro">
+        <h2>The Beauty of Polar Curves</h2>
+        <p>Polar curves showcase some of the most elegant and visually stunning aspects of mathematics. Unlike Cartesian coordinates, which use (x, y) pairs, polar coordinates define points parametrically using a distance r and an angle θ. Specifically:</p>
+        
+        <div class="equation">x = r cos(θ)</div><br>
+        <div class="equation">y = r sin(θ)</div>
+        
+        <p>Here, r represents the distance from the origin (like the radius of a circle), while θ is the angle between the point and the polar axis (typically the positive x-axis).</p>
+        
+        <p>To sketch a polar curve, we evaluate r for different values of θ, plot the resulting points, and smoothly connect them. This process reveals mesmerizing shapes—from delicate roses to intricate spirals—each uniquely defined by its equation.</p>
+        
+        <p>Why not explore them yourself? Try plotting different polar functions and tweaking their parameters to discover the endless variety of curves hidden within this elegant system!</p>
+    </div>
+    
+    <div class="controls">
+        <div class="input-group">
+            <label for="functionInput">Function f(θ):</label>
+            <input type="text" id="functionInput" value="4.5*Math.sin(0.6*Math.cos(0.8*theta))">
+        </div>
+        <div class="input-group">
+            <label for="thetaMin">θ Min (radians):</label>
+            <input type="text" id="thetaMin" value="0">
+        </div>
+        <div class="input-group">
+            <label for="thetaMax">θ Max (radians):</label>
+            <input type="text" id="thetaMax" value="10*Math.PI">
+        </div>
+        <div class="input-group">
+            <label for="stepSize">Step Size (radians):</label>
+            <input type="text" id="stepSize" value="0.1">
+        </div>
+        <div class="input-group">
+            <label for="animationSpeed">Animation Speed:</label>
+            <input type="range" id="animationSpeed" min="1" max="20" value="10">
+        </div>
+        <button id="plotButton">Plot Function</button>
+    </div>
+    
+    <div class="container">
+        <div class="chart-container">
+            <div class="chart-title">Cartesian Coordinates (f(θ) vs θ)</div>
+            <canvas id="cartesianChart"></canvas>
+        </div>
+        <div class="chart-container">
+            <div class="chart-title">Polar Coordinates</div>
+            <canvas id="polarChart"></canvas>
+        </div>
+    </div>
+
+    <script>
+        
+        // Initialize charts
+        const cartesianCtx = document.getElementById('cartesianChart').getContext('2d');
+        const polarCtx = document.getElementById('polarChart').getContext('2d');
+        
+        let cartesianChart = null;
+        let polarChart = null;
+        let animationFrameId = null;
+        
+        // Function to evaluate the mathematical expression
+        function evaluateFunction(expr, theta) {
+            try {
+                const func = new Function('theta', `return ${expr}`);
+                return func(theta);
+            } catch (e) {
+                console.error("Error evaluating function:", e);
+                return NaN;
+            }
+        }
+        
+        // Generate all data points for the function
+        function generateAllFunctionData() {
+            const functionText = document.getElementById('functionInput').value;
+            const thetaMin = eval(document.getElementById('thetaMin').value);
+            const thetaMax = eval(document.getElementById('thetaMax').value);
+            const stepSize = eval(document.getElementById('stepSize').value);
+            
+            const thetaValues = [];
+            const rValues = [];
+            const polarPoints = [];
+            
+            for (let theta = thetaMin; theta <= thetaMax; theta += stepSize) {
+                const r = evaluateFunction(functionText, theta);
+                
+                thetaValues.push(theta);
+                rValues.push(r);
+                
+                // Convert polar to Cartesian for plotting
+                polarPoints.push({
+                    x: r * Math.cos(theta),
+                    y: r * Math.sin(theta),
+                    theta: theta,
+                    r: r
+                });
+            }
+            
+            return {
+                theta: thetaValues,
+                r: rValues,
+                polarPoints: polarPoints
+            };
+        }
+        
+        // Create Cartesian chart with animation
+        function createCartesianChart(data, progress = 1) {
+            if (cartesianChart) {
+                cartesianChart.destroy();
+            }
+            
+            const visiblePoints = Math.floor(data.theta.length * progress);
+            const visibleTheta = data.theta.slice(0, visiblePoints);
+            const visibleR = data.r.slice(0, visiblePoints);
+            
+            cartesianChart = new Chart(cartesianCtx, {
+                type: 'line',
+                data: {
+                    labels: visibleTheta.map(θ => θ.toFixed(2)),
+                    datasets: [{
+                        label: 'f(θ)',
+                        data: visibleR,
+                        borderColor: 'rgb(75, 192, 192)',
+                        backgroundColor: 'rgba(75, 192, 192, 0.2)',
+                        borderWidth: 2,
+                        tension: 0.1,
+                        pointRadius: 0,
+                        fill: false
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    animation: {
+                        duration: 0
+                    },
+                    scales: {
+                        x: {
+                            title: {
+                                display: true,
+                                text: 'θ (radians)'
+                            }
+                        },
+                        y: {
+                            title: {
+                                display: true,
+                                text: 'f(θ)'
+                            }
+                        }
+                    }
+                }
+            });
+        }
+        
+        // Create Polar chart with animation
+        function createPolarChart(data, progress = 1) {
+            if (polarChart) {
+                polarChart.destroy();
+            }
+            
+            const visiblePoints = Math.floor(data.polarPoints.length * progress);
+            const visiblePolar = data.polarPoints.slice(0, visiblePoints);
+            
+            // Find max radius for scaling
+            const maxRadius = Math.max(1, ...data.polarPoints.map(p => Math.abs(p.r)));
+            const scaleStep = maxRadius / 5; // 5 concentric circles
+            
+            polarChart = new Chart(polarCtx, {
+                type: 'line',
+                data: {
+                    datasets: [{
+                        label: 'Polar Plot',
+                        data: visiblePolar.map(p => ({x: p.x, y: p.y})),
+                        borderColor: 'rgb(255, 99, 132)',
+                        backgroundColor: 'rgba(255, 99, 132, 0.5)',
+                        borderWidth: 3,
+                        pointRadius: 0,
+                        showLine: true,
+                        fill: false
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    animation: {
+                        duration: 0
+                    },
+                    scales: {
+                        x: {
+                            type: 'linear',
+                            position: 'center',
+                            min: -maxRadius * 1.1,
+                            max: maxRadius * 1.1,
+                            ticks: {
+                                display: false
+                            },
+                            grid: {
+                                display: false
+                            }
+                        },
+                        y: {
+                            type: 'linear',
+                            position: 'center',
+                            min: -maxRadius * 1.1,
+                            max: maxRadius * 1.1,
+                            ticks: {
+                                display: false
+                            },
+                            grid: {
+                                display: false
+                            }
+                        }
+                    },
+                    plugins: {
+                        legend: {
+                            display: false
+                        }
+                    }
+                }
+            });
+            
+            // Draw polar grid manually
+            const ctx = polarCtx;
+            const centerX = polarChart.scales.x.getPixelForValue(0);
+            const centerY = polarChart.scales.y.getPixelForValue(0);
+            const radius = polarChart.scales.x.getPixelForValue(maxRadius) - centerX;
+            
+            ctx.save();
+            
+            // Grid style
+            const gridColor = 'rgba(0, 0, 0, 0.3)';
+            const textColor = 'rgba(0, 0, 0, 0.7)';
+            const lineWidth = 1;
+            
+            // Draw concentric circles
+            ctx.strokeStyle = gridColor;
+            ctx.lineWidth = lineWidth;
+            ctx.font = '10px Arial';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillStyle = textColor;
+            
+            for (let r = scaleStep; r <= maxRadius; r += scaleStep) {
+                const currentRadius = (radius * r) / maxRadius;
+                ctx.beginPath();
+                ctx.arc(centerX, centerY, currentRadius, 0, 2 * Math.PI);
+                ctx.stroke();
+                
+                // Add radius labels (top, right, bottom, left)
+                ctx.fillText(r.toFixed(1), centerX + currentRadius, centerY);
+                ctx.fillText(r.toFixed(1), centerX, centerY + currentRadius);
+                ctx.fillText(r.toFixed(1), centerX - currentRadius, centerY);
+                ctx.fillText(r.toFixed(1), centerX, centerY - currentRadius);
+            }
+            
+            // Draw 20 radial lines
+            const radialLines = 20;
+            for (let i = 0; i < radialLines; i++) {
+                const angle = (i * 2 * Math.PI) / radialLines;
+                ctx.beginPath();
+                ctx.moveTo(centerX, centerY);
+                ctx.lineTo(
+                    centerX + radius * Math.cos(angle),
+                    centerY + radius * Math.sin(angle)
+                );
+                ctx.stroke();
+                
+                // Add angle labels at outer edge
+                if (i % (radialLines/4) === 0) { // Only label cardinal directions
+                    const labelRadius = radius * 1.05;
+                    const labelX = centerX + labelRadius * Math.cos(angle);
+                    const labelY = centerY + labelRadius * Math.sin(angle);
+                    
+                    let label;
+                    if (i === 0) label = '0';
+                    else if (i === radialLines/4) label = 'π/2';
+                    else if (i === radialLines/2) label = 'π';
+                    else if (i === 3*radialLines/4) label = '3π/2';
+                    
+                    if (label) {
+                        ctx.save();
+                        ctx.fillStyle = 'rgba(255,255,255,0.8)';
+                        ctx.fillRect(labelX - 15, labelY - 8, 30, 16);
+                        ctx.fillStyle = 'black';
+                        ctx.fillText(label, labelX, labelY);
+                        ctx.restore();
+                    }
+                }
+            }
+            
+            ctx.restore();
+        }
+        
+        // Animate the plotting
+        function animatePlot(data, speed) {
+            let start = null;
+            const duration = 2000 * (20 / speed); // Adjust duration based on speed
+            
+            function step(timestamp) {
+                if (!start) start = timestamp;
+                const progress = Math.min((timestamp - start) / duration, 1);
+                
+                createCartesianChart(data, progress);
+                createPolarChart(data, progress);
+                
+                if (progress < 1) {
+                    animationFrameId = requestAnimationFrame(step);
+                }
+            }
+            
+            animationFrameId = requestAnimationFrame(step);
+        }
+        
+        // Initial plot
+        function plotFunction() {
+            // Cancel any existing animation
+            if (animationFrameId) {
+                cancelAnimationFrame(animationFrameId);
+            }
+            
+            try {
+                const data = generateAllFunctionData();
+                const speed = document.getElementById('animationSpeed').value;
+                animatePlot(data, speed);
+            } catch (error) {
+                console.error("Error plotting function:", error);
+                alert("Error plotting function. Please check your input values.");
+            }
+        }
+        
+        // Event listeners
+        document.getElementById('plotButton').addEventListener('click', plotFunction);
+        window.addEventListener('load', plotFunction);
+    </script>
+</body>
+</html>
